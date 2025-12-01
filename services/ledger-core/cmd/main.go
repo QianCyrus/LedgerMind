@@ -30,7 +30,7 @@ func main() {
 	// 连接数据库
 	db, err := database.NewPostgresDB(dbURL)
 	if err != nil {
-		zapLogger.Fatal("Failed to connect to database", err)
+		log.Fatal("Failed to connect to database:", err)
 	}
 
 	// 初始化仓储层
@@ -65,6 +65,6 @@ func main() {
 
 	// 启动服务器
 	if err := e.Start(":" + port); err != nil {
-		zapLogger.Fatal("Failed to start server", err)
+		log.Fatal("Failed to start server:", err)
 	}
 }

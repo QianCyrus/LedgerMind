@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/cyrusqian/ledgermind/chain-indexer/internal/client"
-	"github.com/cyrusqian/ledgermind/chain-indexer/pkg/database"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"go.uber.org/zap"

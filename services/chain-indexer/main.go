@@ -45,13 +45,13 @@ func main() {
 	// 连接数据库
 	db, err := database.NewPostgresDB(dbURL)
 	if err != nil {
-		zapLogger.Fatal("Failed to connect to database", err)
+		log.Fatal("Failed to connect to database:", err)
 	}
 
 	// 创建以太坊客户端
 	ethClient, err := client.NewEthClient(ethRPCURL)
 	if err != nil {
-		zapLogger.Fatal("Failed to create ethereum client", err)
+		log.Fatal("Failed to create ethereum client:", err)
 	}
 	defer ethClient.Close()
 
@@ -74,7 +74,7 @@ func main() {
 	// 启动扫描器
 	go func() {
 		if err := ethScanner.Start(ctx); err != nil {
-			zapLogger.Error("Scanner failed", err)
+			log.Println("Scanner failed:", err)
 		}
 	}()
 
