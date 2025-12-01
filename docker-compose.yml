@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: ledgermind-db
+    environment:
+      POSTGRES_USER: ledgermind
+      POSTGRES_PASSWORD: ledgermind_secret
+      POSTGRES_DB: ledgermind
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgermind"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ledgermind-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: ledgermind-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ledgermind-network
+
+  # Ledger Core Service (Go)
+  ledger-core:
+    build:
+      context: ./services/ledger-core
+      dockerfile: Dockerfile
+    container_name: ledgermind-ledger
+    environment:
+      DATABASE_URL: postgres://ledgermind:ledgermind_secret@postgres:5432/ledgermind?sslmode=disable
+      REDIS_URL: redis:6379
+      SERVER_PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ledgermind-network
+
+  # Chain Indexer Service (Go)
+  chain-indexer:
+    build:
+      context: ./services/chain-indexer
+      dockerfile: Dockerfile
+    container_name: ledgermind-indexer
+    environment:
+      DATABASE_URL: postgres://ledgermind:ledgermind_secret@postgres:5432/ledgermind?sslmode=disable
+      LEDGER_API_URL: http://ledger-core:8080
+      ETH_RPC_URL: https://sepolia.infura.io/v3/YOUR_INFURA_KEY
+      HOT_WALLET_ADDRESS: "0x0000000000000000000000000000000000000000"
+      SAFE_BLOCK_DEPTH: 12
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ledger-core:
+        condition: service_started
+    networks:
+      - ledgermind-network
+
+  # AI Engine Service (Python)
+  ai-engine:
+    build:
+      context: ./services/ai-engine
+      dockerfile: Dockerfile
+    container_name: ledgermind-ai
+    environment:
+      DATABASE_URL: postgresql://ledgermind_readonly:readonly_secret@postgres:5432/ledgermind
+      SERVER_PORT: 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ledgermind-network
+
+  # Web Frontend (Next.js)
+  web-frontend:
+    build:
+      context: ./services/web-frontend
+      dockerfile: Dockerfile
+    container_name: ledgermind-web
+    environment:
+      NEXT_PUBLIC_LEDGER_API: http://localhost:8080
+      NEXT_PUBLIC_AI_API: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - ledger-core
+      - ai-engine
+    networks:
+      - ledgermind-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  ledgermind-network:
+    driver: bridge
